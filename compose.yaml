@@ -1,0 +1,10 @@
+services:
+  inventory:
+    build: .
+    ports:
+      - "127.0.0.1:8765:8765"
+    volumes:
+      - inventory-data:/data
+    restart: unless-stopped
+volumes:
+  inventory-data:

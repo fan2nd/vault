@@ -1,0 +1,7 @@
+/target/
+/data/
+/release/data/
+/release/*.bundle
+__pycache__/
+*.zip
+.DS_Store

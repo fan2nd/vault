@@ -1,0 +1,13 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>vault</title><link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/catalog-editor.css">
+<link rel="stylesheet" href="/item-editor.css">
+<link rel="stylesheet" href="/value-picker.css"></head><body><aside><h1>vault</h1><nav aria-label="主导航"><button data-nav="items">物料库</button><button data-nav="definitions">种类库</button><button data-nav="attributes">属性库</button><button data-nav="lists">基础资料</button><button data-nav="places">收纳位置</button><button data-nav="access">MCP 接口</button></nav><footer><button id="reload">刷新数据</button></footer></aside><main><header><div><div id="crumb"></div><h2 id="title">物料</h2></div><div id="actions"></div></header><div id="toolbar"></div><section id="content" aria-live="polite"></section><div id="pager"></div></main><dialog id="editor" aria-labelledby="dialog-title"></dialog><dialog id="error" aria-labelledby="error-title"><h2 id="error-title">操作未完成</h2><p id="error-message"></p><div class="dialog-actions"><span id="error-pager" hidden><button id="error-previous">上一页</button> <small id="error-position"></small> <button id="error-next">下一页</button></span><button id="error-confirm" class="primary">确认</button></div></dialog><div id="screen-warning">当前窗口过小，请扩大窗口或减小页面缩放后操作。建议有效视口至少 1024 × 700。</div><script src="/files.js"></script>
+<script src="/catalog.js"></script>
+<script src="/value-picker.js"></script>
+<script src="/place-editor.js"></script>
+<script src="/item-editor.js"></script>
+<script src="/references.js"></script>
+<script src="/organize.js"></script>
+<script src="/intake.js"></script>
+<script src="/app.js"></script>
+</body></html>

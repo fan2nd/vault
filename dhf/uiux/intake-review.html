@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vault · 物料登记与归类</title>
+<style>
+:root{font:14px/1.5 Inter,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#1f3040;background:#f5f7fa;--blue:#184d98;--pale:#e7effa;--border:#d5dde5;--muted:#506171;--surface:white}
+*{box-sizing:border-box}
+body{margin:0}
+header,.bar,footer,.controls,.inline{display:flex;align-items:center;gap:12px}
+header{height:58px;border-bottom:1px solid var(--border);background:white;padding:0 24px}
+.brand{font-size:24px;font-weight:750;letter-spacing:-1px}.brand b{background:var(--blue);color:#fff;padding:0 7px;border-radius:5px;margin-right:6px}
+header small{margin-left:auto} small,.muted,.eyebrow{color:var(--muted)}
+.layout{display:grid;grid-template-columns:195px minmax(0,1fr);min-height:calc(100vh - 58px)}
+aside{background:#eef2f6;border-right:1px solid var(--border);padding:24px 12px}
+aside h2{margin:0 8px 12px}main{padding:22px clamp(16px,3vw,40px);min-width:0}
+h1,h2,p{margin:0}h1{font-size:24px}h2{font-size:16px}
+button,input,select{font:inherit;min-height:36px;border:1px solid #788798;border-radius:5px;background:white;padding:5px 12px;color:inherit}
+button{cursor:pointer}button:hover{background:#edf3fa}button:disabled{cursor:default;opacity:.54}
+:focus-visible{outline:3px solid #1466c3;outline-offset:2px}
+.primary{color:white;background:var(--blue);border-color:var(--blue)}.primary:hover{background:#113e7d}
+.nav{display:flex;width:100%;justify-content:space-between;text-align:left;background:transparent;border:0;margin:3px 0}.nav[aria-current=page]{background:#dce8f8;color:#173e75;font-weight:650}
+.bar,footer{justify-content:space-between;flex-wrap:wrap}.bar{margin-bottom:16px}.controls,.inline{flex-wrap:wrap}
+.panel{border:1px solid var(--border);border-radius:7px;background:white}.table-wrap{overflow:auto}
+table{border-collapse:collapse;width:100%;text-align:left;white-space:nowrap}
+th,td{border-bottom:1px solid #e2e8ee;padding:9px 12px}th{background:#f2f5f8;color:var(--muted);font-size:13px}tbody tr:last-child td{border:0}
+.check{width:36px}.link{border:0;padding:0;min-height:32px;color:var(--blue);font-weight:650;background:transparent}.num{font-variant-numeric:tabular-nums}
+footer{padding:12px 16px;border-top:1px solid var(--border)}.actions{display:flex;gap:8px;margin-left:auto}
+.form{max-width:740px}.body{padding:18px;display:grid;gap:14px}.field{display:grid;gap:4px;font-weight:600}.field input,.field select{min-width:0;width:100%;font-weight:400}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}.step{font-size:13px;color:var(--muted);font-weight:500}
+input[type=checkbox]{width:18px;height:18px;min-height:0;accent-color:var(--blue);vertical-align:middle}
+fieldset{padding:0;border:0;margin:0;min-width:0}legend{font-weight:600;margin-bottom:3px}.ref{display:inline-flex;gap:6px;align-items:center;margin-right:16px}
+.card-section{padding:14px 18px;border-bottom:1px solid var(--border)}.card-section:last-child{border:0}
+dl{display:grid;grid-template-columns:minmax(105px,1fr) 3fr;gap:5px 14px;margin:6px 0}dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}.notice{color:#21563f;margin-bottom:10px}.notice:empty{display:none}
+dialog{border:1px solid var(--border);border-radius:8px;padding:20px;width:min(400px,90vw)}dialog::backdrop{background:#15283b55}dialog p{margin:8px 0 16px}dialog .actions{justify-content:flex-end}
+@media(max-width:720px){.layout{display:block}.layout:has(.form) aside{display:none}aside{padding:5px 12px;display:flex;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--border)}aside h2{display:none}.nav{width:auto;gap:5px}main{padding:12px}header{padding:0 12px;height:48px}.bar{margin-bottom:10px}h1{font-size:21px}.body{padding:12px;gap:10px}.pair{gap:8px}.actions{flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<header><div class="brand"><b aria-hidden="true">v</b>vault</div><span>物料库</span><small>交互设计稿 · 刷新可还原示例</small></header>
+<div class="layout"><aside aria-label="按种类浏览" id="nav"></aside><main><p id="status" class="notice" role="status"></p><div id="page"></div></main></div>
+<dialog id="error" aria-labelledby="error-title"><h2 id="error-title">请核对输入</h2><p></p><div class="actions"><button class="primary">确认</button></div></dialog>
+<script>
+'use strict';
+const q = selector => document.querySelector(selector);
+const page = q('#page');
+const escapeText = value => String(value ?? '').replace(/[&<>"']/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
+const showValue = value => value === '' || value == null ? '—' : escapeText(value);
+const refs = ['电容选型手册','封装尺寸表'];
+const refLabel = index => refs[index];
+let seq = 3;
+let scope = 'uncategorized';
+let search = '';
+let selected = new Set();
+const kinds = [];
+const reusable = [{id:'alias',name:'别名'},{id:'series',name:'系列'}];
+const common = new Set();
+const displayColumns = new Set();
+const publicFields = () => reusable.filter(field => common.has(field.id));
+function publicInputs(record) {
+  return publicFields().map(f => '<label class="field">'+escapeText(f.name)+'<input data-public="'+f.id+'" value="'+escapeText(record.publicValues?.[f.id])+'"></label>').join('');
+}
+function readPublicValues() {
+  return Object.fromEntries([...page.querySelectorAll('[data-public]')].map(input => [input.dataset.public,input.value.trim()]));
+}
+function configurePublic() {
+  q('#status').textContent = '';
+  page.innerHTML = '<div class="bar"><h1>物料公共字段</h1></div><div class="form panel"><div class="body"><h2>从属性库选用</h2>'+
+    '<table><thead><tr><th>属性</th><th>用于所有物料</th><th>列表显示</th></tr></thead><tbody>'+
+    reusable.map(f => '<tr><td>'+escapeText(f.name)+'</td><td>'+
+    (common.has(f.id) ? '已加入' : '<input data-enable="'+f.id+'" type="checkbox" aria-label="将'+escapeText(f.name)+'设为公共字段">')+
+    '</td><td><input data-column="'+f.id+'" type="checkbox" aria-label="在列表显示'+escapeText(f.name)+'" '+
+    (displayColumns.has(f.id)?'checked ':'')+(common.has(f.id)?'':'disabled')+'></td></tr>').join('')+'</tbody></table></div>'+
+    '<footer><small>包括未分类物料，已有记录可留空</small><div class="actions"><button id="cancel">取消</button><button class="primary" id="save-common">保存设置</button></div></footer></div>';
+  page.querySelectorAll('[data-enable]').forEach(box => box.onchange = () => {
+    const column = q('[data-column="'+box.dataset.enable+'"]');
+    column.disabled = !box.checked;
+    if (!box.checked) column.checked = false;
+  });
+  q('#cancel').onclick = () => navigate();
+  q('#save-common').onclick = () => {
+    page.querySelectorAll('[data-enable]:checked').forEach(box => common.add(box.dataset.enable));
+    displayColumns.clear();
+    page.querySelectorAll('[data-column]:checked').forEach(box => displayColumns.add(box.dataset.column));
+    navigate(scope,'已保存公共字段设置');
+  };
+}
+const items = [
+  {id:1,name:'电容 A',kind:null,notes:'样品盘点',refs:[0],stock:[['A 盒',12],['B 盒',0]],
+   fields:[{name:'容量',type:'数值',unit:'nF',value:'100'},{name:'耐压',type:'数值',unit:'V',value:'50'}]},
+  {id:2,name:'电容 B',kind:null,notes:'',refs:[1],stock:[['B 盒',8]],
+   fields:[{name:'容量',type:'数值',unit:'µF',value:'1'}]}
+];
+const unitGroups = {nF:'电容',pF:'电容','µF':'电容',uF:'电容',F:'电容',mV:'电压',V:'电压',kV:'电压'};
+const fieldKey = field => JSON.stringify([field.name,field.type,unitGroups[field.unit] ?? field.unit]);
+const fieldValue = field => !field || field.value === '' ? '—' : escapeText(field.value + (field.unit ? ' ' + field.unit : ''));
+const kindFor = id => kinds.find(kind => kind.id === id);
+let returnFocus;
+q('#error button').onclick = () => q('#error').close();
+q('#error').onclose = () => returnFocus?.focus();
+function problem(message, focus) {
+  returnFocus = focus;
+  q('#error p').textContent = message;
+  q('#error').showModal();
+}
+function navigate(next = scope, notice = '') {
+  scope = next;
+  search = '';
+  selected = new Set();
+  showNav();
+  list();
+  q('#status').textContent = notice;
+}
+function showNav() {
+  const entries = [['all','全部物料',items.length],['uncategorized','未分类',items.filter(i => !i.kind).length],
+    ...kinds.map(k => [k.id,k.name,items.filter(i => i.kind === k.id).length])];
+  q('#nav').innerHTML = '<h2>种类</h2>' + entries.map(([id,name,count]) =>
+    '<button class="nav" data-nav="'+id+'" '+(scope === id ? 'aria-current="page"' : '')+'>'+escapeText(name)+'<small>'+count+'</small></button>').join('');
+  q('#nav').querySelectorAll('button').forEach(b => b.onclick = () => navigate(b.dataset.nav));
+}
+function selectRows() {
+  const needle = search.toLocaleLowerCase();
+  return items.filter(i => {
+    const inScope = scope === 'all' || (scope === 'uncategorized' ? !i.kind : i.kind === scope);
+    return inScope && [i.name,i.notes,...Object.values(i.publicValues ?? {}),...i.refs.map(refLabel)]
+      .some(text => text.toLocaleLowerCase().includes(needle));
+  });
+}
+function list() {
+  const kind = kindFor(scope), rows = selectRows(), categoryFields = kind?.fields ?? [];
+  const columns = publicFields().filter(f => displayColumns.has(f.id));
+  const canSelect = rows.some(i => !i.kind);
+  const heading = kind?.name ?? (scope === 'all' ? '全部物料' : '未分类');
+  const selectCell = i => !i.kind ? '<input type="checkbox" data-pick="'+i.id+'" aria-label="选择'+escapeText(i.name)+'" '+(selected.has(i.id) ? 'checked' : '')+'>' : '';
+  page.innerHTML = '<div class="bar"><h1>'+escapeText(heading)+'</h1><div class="controls">'+
+    (canSelect ? '<button id="classify" '+(!selected.size ? 'disabled' : '')+'>用所选物料建类</button>' : '')+
+    '<button id="common-settings">设置公共字段</button><button id="new-item" class="primary">新建物料</button></div></div>'+
+    '<form class="inline bar" id="search-form"><div class="inline"><input id="search" type="search" placeholder="名称或公共属性值" aria-label="名称或公共属性值" value="'+escapeText(search)+'"><button>查找</button>'+
+    (search ? '<button type="button" id="clear-search">清除</button>' : '')+'</div></form><div class="panel table-wrap"><table><thead><tr>'+
+    (canSelect ? '<th class="check"><input id="select-all" type="checkbox" aria-label="选择全部未分类物料"></th>' : '')+
+    '<th>名称</th><th>种类</th><th>数量</th><th>存放位置</th>'+columns.concat(categoryFields).map(f => '<th>'+escapeText(f.name)+'</th>').join('')+
+    '</tr></thead><tbody>'+rows.map(i => '<tr>'+(canSelect ? '<td>'+selectCell(i)+'</td>' : '')+
+    '<td><button class="link" data-item="'+i.id+'">'+escapeText(i.name)+'</button></td><td>'+escapeText(kindFor(i.kind)?.name ?? '未分类')+
+    '</td><td class="num">'+i.stock.reduce((n,s) => n + s[1],0)+'</td><td>'+ (i.stock.map(s => escapeText(s[0])+' × '+s[1]).join(' · ') || '—')+'</td>'+
+    columns.map(f => '<td>'+showValue(i.publicValues?.[f.id])+'</td>').join('')+
+    categoryFields.map(f => '<td>'+fieldValue(i.fields.find(p => fieldKey(p) === fieldKey(f)))+'</td>').join('')+'</tr>').join('')+'</tbody></table>'+
+    (!rows.length ? '<p class="card-section muted">暂无物料</p>' : '')+'<footer><small>共 '+rows.length+' 条物料</small></footer></div>';
+  const picks = [...page.querySelectorAll('[data-pick]')];
+  function update() {
+    if (!canSelect) return;
+    q('#classify').disabled = !selected.size;
+    q('#select-all').checked = picks.every(p => p.checked);
+    q('#select-all').indeterminate = selected.size > 0 && !q('#select-all').checked;
+  }
+  picks.forEach(p => p.onchange = () => {const id = Number(p.dataset.pick); if (p.checked) selected.add(id); else selected.delete(id); update();});
+  if (canSelect) {
+    q('#select-all').onchange = event => {selected.clear(); picks.forEach(p => {p.checked = event.target.checked; if (p.checked) selected.add(Number(p.dataset.pick));}); update();};
+    q('#classify').onclick = categoryPreview;
+    update();
+  }
+  q('#new-item').onclick = () => newItem(kind);
+  q('#common-settings').onclick = configurePublic;
+  q('#search-form').onsubmit = event => {event.preventDefault();search=q('#search').value.trim();selected.clear();list();q('#search').focus();};
+  if(q('#clear-search')) q('#clear-search').onclick = () => navigate();
+  page.querySelectorAll('[data-item]').forEach(b => b.onclick = () => detail(items.find(i => i.id === Number(b.dataset.item))));
+}
+function detail(item) {
+  q('#status').textContent = '';
+  const kind = kindFor(item.kind), own = item.fields.filter(f => !kind?.fields.some(c => fieldKey(c) === fieldKey(f)));
+  const row = (label,content) => '<dt>'+escapeText(label)+'</dt><dd>'+content+'</dd>';
+  const section = (label,rows) => '<section class="card-section"><h2>'+label+'</h2><dl>'+rows.join('')+'</dl></section>';
+  page.innerHTML = '<div class="bar"><h1>'+escapeText(item.name)+'</h1><div class="controls">'+
+    (!kind && kinds.length ? '<label>加入种类 <select id="target-kind">'+kinds.map(k => '<option value="'+k.id+'">'+escapeText(k.name)+'</option>').join('')+'</select></label><button id="assign" class="primary">归类</button>' : '')+
+    '<button id="edit-public">编辑公共信息</button><button id="back">返回列表</button></div></div><div class="panel">'+
+    section('公共信息',[row('种类',escapeText(kind?.name ?? '未分类')),row('备注',showValue(item.notes)),row('资料引用',item.refs.map(id => escapeText(refLabel(id))).join('、') || '—'),...publicFields().map(f => row(f.name,showValue(item.publicValues?.[f.id])))])+
+    (kind?.fields.length ? section('种类属性',kind.fields.map(f => row(f.name,fieldValue(item.fields.find(p => fieldKey(p) === fieldKey(f)))))) : '')+
+    (own.length ? section('本条属性',own.map(f => row(f.name,fieldValue(f)))) : '')+
+    section('存放位置',item.stock.length ? item.stock.map(s => row(s[0],s[1])) : [row('位置','—')])+'</div>';
+  q('#back').onclick = () => navigate();
+  q('#edit-public').onclick = () => {
+    page.innerHTML = '<div class="bar"><h1>编辑公共信息</h1></div><div class="panel form"><div class="body"><h2>'+escapeText(item.name)+'</h2>'+
+      '<label class="field">备注<input id="notes" value="'+escapeText(item.notes)+'"></label>'+
+      '<fieldset><legend>资料引用</legend>'+refs.map((r,index) => '<label class="ref"><input type="checkbox" data-ref="'+index+'" '+(item.refs.includes(index) ? 'checked' : '')+'> '+escapeText(r)+'</label>').join('')+'</fieldset>'+
+      publicInputs(item)+'</div><footer><div class="actions"><button id="cancel">取消</button><button class="primary" id="save-public">保存公共信息</button></div></footer></div>';
+    q('#cancel').onclick = () => detail(item);
+    q('#save-public').onclick = () => {
+      item.notes = q('#notes').value;
+      item.refs = [...page.querySelectorAll('[data-ref]:checked')].map(b => Number(b.dataset.ref));
+      item.publicValues = readPublicValues();
+      detail(item);q('#status').textContent = '已保存公共信息';
+    };
+  };
+  if (q('#assign')) q('#assign').onclick = () => {
+    item.kind = q('#target-kind').value;
+    navigate(item.kind,'已将“'+item.name+'”归入“'+kindFor(item.kind).name+'”');
+  };
+}
+function categoryPreview() {
+  q('#status').textContent = '';
+  const records = items.filter(i => selected.has(i.id)), groups = new Map();
+  records.forEach(i => i.fields.forEach(f => {
+    const key = fieldKey(f);
+    if (!groups.has(key)) groups.set(key,{field:f,ids:new Set()});
+    groups.get(key).ids.add(i.id);
+  }));
+  const choices = [...groups.values()].map(g => ({...g,on:records.length === 1 || g.ids.size > 1}));
+  let name = '', cursor = 0;
+  function draw() {
+    const slice = choices.slice(cursor,cursor+3);
+    page.innerHTML = '<div class="bar"><h1>用所选物料建类</h1></div><div class="panel form"><div class="body">'+
+      '<label class="field">种类名称<input id="kind-name" placeholder="例如 电容" value="'+escapeText(name)+'"></label>'+
+      '<h2>加入种类的字段 <span class="step">已选 '+records.length+' 条物料</span></h2>'+
+      '<div>'+slice.map((g,index) => '<label class="nav"><span><input data-field="'+(cursor+index)+'" type="checkbox" '+(g.on ? 'checked' : '')+'> '+escapeText(g.field.name)+'</span><small>'+
+      escapeText(g.field.type)+' · '+g.ids.size+'/'+records.length+' 条已登记</small></label>').join('')+(choices.length ? '' : '<small>所选物料还没有本条属性</small>')+'</div>'+
+      (choices.length > 3 ? '<div class="inline"><button id="prev" '+(!cursor?'disabled':'')+'>上一页</button><button id="next" '+(cursor+3>=choices.length?'disabled':'')+'>下一页</button></div>' : '')+
+      '</div><footer><small>未填值可留空</small><div class="actions"><button id="cancel">取消</button><button class="primary" id="create">建立种类并归类</button></div></footer></div>';
+    q('#kind-name').oninput = e => {name = e.target.value;};
+    page.querySelectorAll('[data-field]').forEach(b => b.onchange = () => {choices[+b.dataset.field].on = b.checked;});
+    if(q('#prev')) q('#prev').onclick = () => {cursor-=3;draw();};
+    if(q('#next')) q('#next').onclick = () => {cursor+=3;draw();};
+    q('#cancel').onclick = list;
+    q('#create').onclick = () => {
+      if (!name.trim()) return problem('请填写种类名称。',q('#kind-name'));
+      if (kinds.some(k => k.name === name.trim())) return problem('已存在同名种类。请换一个名称。',q('#kind-name'));
+      const k = {id:'c'+seq++,name:name.trim(),fields:choices.filter(g => g.on).map(g => ({name:g.field.name,type:g.field.type,unit:g.field.unit}))};
+      kinds.push(k); records.forEach(i => {i.kind = k.id;});
+      navigate(k.id,'已将 '+records.length+' 条物料归入“'+k.name+'”');
+    };
+  }
+  draw();q('#kind-name').focus();
+}
+function newItem(kind) {
+  q('#status').textContent = '';
+  const blank = () => ({name:'',type:'文本',unit:'',value:''});
+  const initial = kind?.fields ?? [];
+  const draft = {name:'',notes:'',refs:[],publicValues:{},stock:[],fields:initial.map(f => ({...f,value:''}))};
+  let step = 0, fieldIndex = 0, stockIndex = 0;
+  const read = () => {
+    if (step === 0) {
+      draft.name = q('#name').value.trim();draft.notes = q('#notes').value;
+      draft.publicValues = readPublicValues();
+      draft.refs = [...page.querySelectorAll('[data-ref]:checked')].map(b => Number(b.dataset.ref));
+    } else if (step === 1 && draft.fields.length) {
+      const f = draft.fields[fieldIndex];
+      f.name = q('#attr-name')?.value.trim() ?? f.name;f.type = q('#attr-type')?.value ?? f.type;
+      f.unit = q('#unit')?.value.trim() ?? '';f.value = q('#value').value.trim();
+    } else if (step === 2 && draft.stock.length) {
+      draft.stock[stockIndex] = [q('#place').value.trim(),q('#count').value.trim()];
+    }
+  };
+  function jump(destination) {read();step = destination;draw();}
+  function draw() {
+    const names = ['基本信息','属性','位置与数量'];
+    let body;
+    if (step === 0) {
+      body = '<label class="field">名称<input id="name" value="'+escapeText(draft.name)+'"></label>'+
+        '<label class="field">备注<input id="notes" value="'+escapeText(draft.notes)+'"></label>'+
+        '<fieldset><legend>资料引用</legend>'+refs.map((r,index) => '<label class="ref"><input type="checkbox" data-ref="'+index+'" '+
+        (draft.refs.includes(index) ? 'checked' : '')+'> '+escapeText(r)+'</label>').join('')+'</fieldset>'+publicInputs(draft);
+    } else if (step === 1) {
+      const f = draft.fields[fieldIndex], fixed = fieldIndex < initial.length;
+      body = (f ? '<div class="bar"><h2>'+(fixed ? '种类属性' : '本条属性')+'</h2><small>'+(fieldIndex+1)+' / '+draft.fields.length+'</small></div>'+
+        (fixed ? '<p>'+escapeText(f.name)+' · '+escapeText(f.type)+'</p>' : '<div class="pair"><label class="field">属性名称<input id="attr-name" value="'+
+        escapeText(f.name)+'"></label><label class="field">类型<select id="attr-type">'+['文本','数值'].map(t => '<option '+(f.type===t?'selected':'')+'>'+t+'</option>').join('')+'</select></label></div>')+
+        '<div class="pair"><label class="field">值<input id="value" value="'+escapeText(f.value)+'"></label>'+
+        (f.type === '数值' ? '<label class="field">单位<input id="unit" '+(fixed?'readonly':'')+' value="'+escapeText(f.unit)+'"></label>' : '')+'</div>' :
+        '<p class="muted">还没有为这条物料登记属性。</p>')+
+        '<div class="inline"><button id="add-field">添加本条属性</button>'+
+        (f && !fixed ? '<button id="remove-field">移除此项</button>' : '')+
+        (draft.fields.length > 1 ? '<button id="prev-entry" '+(!fieldIndex?'disabled':'')+'>前一项</button><button id="next-entry" '+(fieldIndex===draft.fields.length-1?'disabled':'')+'>后一项</button>' : '')+'</div>';
+    } else {
+      const row = draft.stock[stockIndex];
+      body = (row ? '<div class="bar"><h2>存放明细</h2><small>'+(stockIndex+1)+' / '+draft.stock.length+'</small></div>'+
+        '<div class="pair"><label class="field">位置<input id="place" value="'+escapeText(row[0])+'"></label>'+
+        '<label class="field">数量<input id="count" inputmode="numeric" value="'+escapeText(row[1])+'"></label></div>' : '<p class="muted">暂未登记存放位置。</p>')+
+        '<div class="inline"><button id="add-place">添加位置</button>'+(row ? '<button id="remove-place">移除位置</button>' : '')+
+        (draft.stock.length > 1 ? '<button id="prev-entry" '+(!stockIndex?'disabled':'')+'>前一处</button><button id="next-entry" '+(stockIndex===draft.stock.length-1?'disabled':'')+'>后一处</button>' : '')+'</div>';
+    }
+    page.innerHTML = '<div class="bar"><h1>新建物料</h1></div><div class="form panel"><div class="body"><div class="bar"><h2>'+names[step]+'</h2><small>'+
+      escapeText(kind?.name ?? '未分类')+' · '+(step+1)+' / 3</small></div>'+body+'</div><footer><button id="cancel">取消</button><div class="actions">'+
+      (step > 0 ? '<button id="step-back">上一步</button>' : '')+
+      (step < 2 ? '<button id="step-next">'+names[step+1]+' →</button>' : '')+
+      '<button id="save" class="primary">保存物料</button></div></footer></div>';
+    q('#cancel').onclick = () => navigate();
+    q('#save').onclick = save;
+    if (q('#step-back')) q('#step-back').onclick = () => jump(step-1);
+    if (q('#step-next')) q('#step-next').onclick = () => jump(step+1);
+    if (q('#attr-type')) q('#attr-type').onchange = () => {read();if(draft.fields[fieldIndex].type === '文本') draft.fields[fieldIndex].unit = '';draw();};
+    if (q('#add-field')) q('#add-field').onclick = () => {read();fieldIndex=draft.fields.push(blank())-1;draw();q('#attr-name').focus();};
+    if (q('#remove-field')) q('#remove-field').onclick = () => {read();draft.fields.splice(fieldIndex,1);fieldIndex=Math.max(0,fieldIndex-1);draw();};
+    if (q('#add-place')) q('#add-place').onclick = () => {read();stockIndex=draft.stock.push(['',''])-1;draw();q('#place').focus();};
+    if (q('#remove-place')) q('#remove-place').onclick = () => {read();draft.stock.splice(stockIndex,1);stockIndex=Math.max(0,stockIndex-1);draw();};
+    if (q('#prev-entry')) q('#prev-entry').onclick = () => {read();if(step===1) fieldIndex--;else stockIndex--;draw();};
+    if (q('#next-entry')) q('#next-entry').onclick = () => {read();if(step===1) fieldIndex++;else stockIndex++;draw();};
+  }
+  function save() {
+    read();
+    if (!draft.name) {step=0;draw();return problem('请填写物料名称。',q('#name'));}
+    const keys = new Set();
+    for(const [index,f] of draft.fields.entries()) {
+      const key = fieldKey(f);
+      let message = '';
+      if (!f.name) message = '请填写本条属性的名称，或移除该项。';
+      else if (f.type==='数值' && f.value!=='' && !Number.isFinite(Number(f.value))) message='数值属性可留空，已填写的值应为数字。';
+      else if(keys.has(key)) message='同一条物料上的重复字段需要独立的角色名称。';
+      if(message) {step=1;fieldIndex=index;draw();return problem(message,q('#attr-name') ?? q('#value'));}
+      keys.add(key);
+    }
+    const positions = new Set();
+    for(const [index,[place,count]] of draft.stock.entries()){
+      if(!place || positions.has(place) || !/^\d+$/.test(count) || !Number.isSafeInteger(Number(count))){
+        step=2;stockIndex=index;draw();return problem('请填写独立的位置和非负整数数量。零数量可以保存。',q('#place'));
+      }
+      positions.add(place);
+    }
+    items.push({...draft,id:seq++,kind:kind?.id ?? null,stock:draft.stock.map(([p,n]) => [p,Number(n)])});
+    navigate(kind?.id ?? 'uncategorized','已保存“'+draft.name+'”');
+  }
+  draw();q('#name').focus();
+}
+navigate();
+</script>
+</body></html>

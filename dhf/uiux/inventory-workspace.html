@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>vault · 库存工作区设计稿</title>
+<style>
+:root{font:14px/1.5 "Inter",-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#202d37;background:#f5f7f9;--ink:#192c3c;--blue:#184c9e;--wash:#e8f0fc;--line:#d5dde4;--muted:#526370;--danger:#a03129;--radius:6px}*{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}button,input,select{min-height:36px;border:1px solid #7c8994;border-radius:var(--radius);background:white;color:inherit;padding:5px 11px}button{cursor:pointer}button:hover{background:#edf2f6}button:disabled{opacity:.5;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #1268d1;outline-offset:2px}.primary{background:var(--blue);color:white;border-color:var(--blue)}.primary:hover{background:#113c82}.danger{color:var(--danger)}.danger.primary{background:var(--danger);color:white}.plain,.nav,.treebtn,.link{border:0;background:transparent}.link{padding:0;color:var(--blue);font-weight:600;text-align:left}.mast{height:62px;display:flex;align-items:center;padding:0 24px;background:white;border-bottom:1px solid var(--line);gap:36px}.brand{font:750 25px/1 Inter,system-ui;letter-spacing:-1.6px;display:flex;align-items:center;gap:8px}.mark{display:inline-grid;place-items:center;color:white;background:var(--blue);width:29px;height:29px;border-radius:6px;font:bold 19px/1 monospace}.mast nav,.actions,.inline,.pages{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.nav{border-radius:0;height:62px;padding:0 16px;border-bottom:3px solid transparent}.nav.on{border-bottom-color:var(--blue);color:var(--blue);font-weight:650}.prototype{margin-left:auto;font-size:12px;color:var(--muted)}.shell{display:grid;grid-template-columns:216px minmax(0,1fr);min-height:calc(100vh - 62px)}aside{padding:24px 14px;background:#eef2f6;border-right:1px solid var(--line)}aside h2{margin:0 8px 14px}aside hr{border:0;border-top:1px solid var(--line);margin:14px 4px}summary{cursor:pointer;padding:6px;color:var(--muted)}details{margin-left:6px}.treebtn{text-align:left;display:flex;align-items:center;gap:6px;width:100%;padding:6px 9px}.treebtn.on{background:#dce8fa;color:#163f77;font-weight:650}.treebtn small{margin-left:auto;color:var(--muted)}.nest{border-left:1px solid #c0ccd6;margin-left:12px;padding-left:5px}main{padding:26px clamp(16px,2.6vw,40px);min-width:0}h1,h2,h3,p{margin:0}h1{font-size:24px;letter-spacing:-.03em}h2,h3{font-size:16px}.head,.tools,.sectionhead,.foot{display:flex;align-items:center;justify-content:space-between;gap:12px}.head{margin-bottom:20px}.path,small,.sub{font-size:12px;color:var(--muted)}.path{margin-bottom:5px}.hero{display:flex;align-items:center;gap:10px}.count,.tag{display:inline-block;border:1px solid #cfdae4;border-radius:4px;padding:1px 6px;font-size:12px;background:#f2f5f8;color:#415363}.count{font-variant-numeric:tabular-nums}.tools{margin-bottom:12px}.panel{background:white;border:1px solid var(--line);border-radius:8px}.tablewrap{overflow-x:auto}table{border-collapse:collapse;width:100%;text-align:left}th,td{padding:10px 14px;border-bottom:1px solid #e4e9ee;vertical-align:middle}th{font-size:12px;color:var(--muted);background:#f6f8fa;font-weight:600;white-space:nowrap}td:first-child{min-width:135px}tr:last-child td{border-bottom:0}td .link{min-height:28px}td .tag{margin:2px 4px 2px 0}.num{font-family:ui-monospace,monospace;font-weight:650}.foot{border-top:1px solid var(--line);padding:8px 14px;color:var(--muted);font-size:12px}.section{padding:16px 18px}.section+.section{border-top:1px solid var(--line)}.sectionhead{margin-bottom:10px}.search{width:min(310px,62%)}label.field{display:grid;gap:5px;font-size:13px;font-weight:600}.field input,.field select{min-width:0;width:100%;font-weight:400}.form{display:grid;gap:12px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}.steps{display:flex;gap:6px;margin-bottom:14px}.steps span{color:var(--muted);padding:4px 10px;border-bottom:2px solid #c6cfd8}.steps .on{color:var(--blue);border-color:var(--blue);font-weight:650}.row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px;border-bottom:1px solid #e6ebef}.row:last-child{border-bottom:0}.row label{flex:1}.row input[type=checkbox]{min-height:0}.row input:not([type=checkbox]){max-width:52%}.sub{display:block}.empty{padding:24px;color:var(--muted)}.editor{max-width:760px}.pages{justify-content:flex-end;margin-top:7px}.pages button{min-height:32px}.notice{display:flex;align-items:center;gap:12px;margin:0 0 12px;color:#234e3e}.notice:empty{display:none}dialog{border:1px solid var(--line);border-radius:8px;width:min(480px,94vw);padding:22px;color:var(--ink)}dialog::backdrop{background:#172a3a55}dialog p{margin:12px 0}dialog .actions{justify-content:flex-end;margin-top:16px}button[aria-pressed=true]{border-color:var(--blue);background:var(--wash);color:var(--blue)}.inline select{max-width:60%}.tiny{font-size:12px}.row>span{min-width:0;overflow-wrap:anywhere}.ellipsis{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#workspace:focus{outline:0}@media(max-width:1050px){.shell{grid-template-columns:175px minmax(0,1fr)}main{padding:18px}.mast{gap:20px}.nav{padding:0 10px}th,td{padding:8px}.head{margin-bottom:12px}}
+@media(max-width:760px){.mast{height:auto;min-height:54px;gap:8px;flex-wrap:wrap;padding:0 10px}.nav{height:48px;padding:0 6px}.prototype{display:none}.shell{display:block}.shell aside{padding:6px 12px;border-right:0;border-bottom:1px solid var(--line)}aside>h2,aside>.wide{display:none}.narrow{display:block}main{padding:12px}.head,.tools{flex-wrap:wrap}.pair{grid-template-columns:1fr}.editor .section{padding:12px}}
+@media(min-width:761px){.narrow{display:none}}
+</style></head>
+<body><header class="mast"><div class="brand"><span aria-hidden="true" class="mark">v</span>vault</div><nav aria-label="资料库" id="nav"></nav><span class="prototype">交互设计稿 · 示例库存</span></header>
+<div class="shell"><aside id="side"></aside><main id="workspace" tabindex="-1"><div id="notice" role="status"></div><div id="page"></div></main></div>
+<dialog id="modal" aria-labelledby="mt"><h2 id="mt"></h2><div id="mb"></div><div class="actions" id="ma"></div></dialog>
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const E=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clone=v=>JSON.parse(JSON.stringify(v));
+const kinds=[
+ {id:'parts',name:'电子元件',parents:[],fields:[]},{id:'rc',name:'阻容',parents:[['parts',true]],fields:[]},
+ {id:'cap',name:'电容',parents:[['rc',true]],fields:['capacity','rating']},
+ {id:'board',name:'开发板',parents:[],fields:['chip','maker']},{id:'screen',name:'显示模块',parents:[],fields:['diagonal']},
+ {id:'touch',name:'触摸显示开发板',parents:[['board',true],['screen',true]],fields:[]}];
+const attrs=[['org','厂商','资料引用'],['capacitance','容值','数值','µF'],['voltage','额定电压','数值','V'],['size','屏幕尺寸','数值','英寸'],['series','系列','文本']].map(([id,name,type,unit=''])=>({id,name,type,unit}));
+const referenceRecords=[
+ {id:'org1',name:'厂商甲',kind:'厂商'},{id:'org2',name:'厂商乙',kind:'厂商'},
+ {id:'pkg1',name:'QFN-32',kind:'封装'},{id:'iface1',name:'扩展接口引脚定义',kind:'接口资料'}
+];
+attrs.find(a=>a.id==='org').target='厂商';
+function refName(id){return referenceRecords.find(r=>r.id===id)?.name||'';}
+function shown(field,value){
+ if(value===undefined||value==='')return '—';
+ return field.type==='资料引用'?refName(value):String(value)+(field.unit?' '+field.unit:'');
+}
+const fields={chip:['芯片厂商','org'],maker:['板厂','org'],diagonal:['屏幕尺寸','size'],capacity:['容值','capacitance'],rating:['耐压','voltage']};
+const items=[
+ ['a','触摸显示开发板 A','touch',{chip:'org1',maker:'org2',diagonal:'3.5'},[['柜 A / 盒 01',2],['工作台 / 格 03',3]]],
+ ['b','通用开发板 B','board',{chip:'org1'},[['柜 A / 盒 02',0]]],
+ ['c','显示模块 C','screen',{diagonal:'2.4'},[['柜 B / 格 01',4]]],
+ ['d','陶瓷电容 10 µF','cap',{capacity:'10',rating:'25'},[['元件本 / 第 2 页',34]]],
+ ['e','待整理转接板','',{},[['工作台 / 待整理',1]]],
+ ['f','显示评估板 D','board,screen',{maker:'org2',diagonal:'4.3'},[['柜 B / 格 02',2]]]
+].map(([id,name,cs,values,stock])=>({id,name,cs:cs?cs.split(','):[],values,stock,refs:id==='a'?['iface1']:[],extras:[]}));
+let lib='items',scope='all',query='',pageNo=0,detail='',draft=null,step=0,part=0,feedback='',undo=null;
+const names={items:'物料库',kinds:'种类库',attrs:'属性库'};
+const kind=id=>kinds.find(k=>k.id===id);
+const attr=id=>attrs.find(a=>a.id===id);
+const item=id=>items.find(i=>i.id===id);
+const button=(label,action,id='',cls='')=>'<button type="button" class="'+cls+'" data-action="'+action+'" data-id="'+E(id)+'">'+E(label)+'</button>';
+const tags=cs=>cs.length?cs.map(id=>'<span class="tag">'+E(kind(id).name)+'</span>').join(''):'<span class="sub">未分类</span>';
+function lineage(ids,inherit=false){
+ const found=new Set();
+ function visit(id){if(found.has(id)||!kind(id))return;found.add(id);for(const [p,pass] of kind(id).parents)if(!inherit||pass)visit(p);}
+ ids.forEach(visit);return [...found];
+}
+function bindings(cs){return [...new Set(lineage(cs,true).flatMap(id=>kind(id).fields))];}
+function matches(i,id){return id==='all'||(id==='none'?!i.cs.length:lineage(i.cs).includes(id));}
+function total(i){return i.stock.reduce((n,r)=>n+Number(r[1]),0);}
+const label=id=>id==='all'?'全部物料':id==='none'?'未分类':kind(id)?.name||'';
+function fieldInfo(id){const [name,aid]=fields[id];return {name,aid,...Object.fromEntries(Object.entries(attr(aid)).filter(([k])=>['type','unit'].includes(k)))};}
+function reconcile(i){
+ const active=bindings(i.cs);
+ for(const [fid,v] of Object.entries(i.values)){
+  if(!active.includes(fid)){const info=fieldInfo(fid);if(v!=='')i.extras.push({...info,origin:fid,value:v});delete i.values[fid];}
+ }
+ i.extras=i.extras.filter(x=>{if(x.origin&&active.includes(x.origin)&&!(x.origin in i.values)){i.values[x.origin]=x.value;return false;}return true;});
+}
+function popup(title,body,actions,bind){
+ const d=$('#modal');$('#mt').textContent=title;$('#mb').innerHTML=body;$('#ma').innerHTML=actions;
+ if(!d.open)d.showModal();if(bind)bind();
+}
+function close(){if($('#modal').open)$('#modal').close();}
+function report(message,target){popup('请检查填写内容','<p>'+E(message)+'</p>',button('确认','close','','primary'));if(target)$('#modal').addEventListener('close',()=>$(target)?.focus(),{once:true});}
+function message(s,fn=null){feedback=s;undo=fn;}
+function head(title,actions='',path=names[lib]){return '<div class="head"><div><div class="path">'+E(path)+'</div><h1>'+E(title)+'</h1></div><div class="actions">'+actions+'</div></div>';}
+function tree(id){
+ const k=kind(id),children=kinds.filter(x=>x.parents.some(([p])=>p===id));
+ const row='<button class="treebtn '+(scope===id&&lib==='items'?'on':'')+'" data-action="scope" data-id="'+id+'">'+E(k.name)+'<small>'+items.filter(i=>matches(i,id)).length+'</small></button>';
+ return row+(children.length?'<div class="nest">'+children.map(v=>tree(v.id)).join('')+'</div>':'');
+}
+function pager(p,n,size,prefix){
+ const max=Math.max(1,Math.ceil(n/size));return '<div class="pages"><button data-action="'+prefix+'-prev" '+(p===0?'disabled':'')+' aria-label="上一页">‹</button><small>'+(p+1)+' / '+max+'</small><button data-action="'+prefix+'-next" '+(p+1>=max?'disabled':'')+' aria-label="下一页">›</button></div>';
+}
+function render(){
+ $('#nav').innerHTML=Object.entries(names).map(([id,n])=>button(n,'nav',id,'nav '+(lib===id?'on':''))).join('');
+ const root=kinds.filter(k=>!k.parents.length);
+ $('#side').innerHTML='<h2>分类目录</h2><div class="wide">'+button('全部物料 · '+items.length,'scope','all','treebtn '+(lib==='items'&&scope==='all'?'on':''))+button('未分类 · '+items.filter(i=>!i.cs.length).length,'scope','none','treebtn '+(lib==='items'&&scope==='none'?'on':''))+'<hr>'+root.map(k=>tree(k.id)).join('')+'</div><label class="narrow">分类 <select id="scope-select">'+['all','none',...kinds.map(k=>k.id)].map(id=>'<option value="'+id+'" '+(scope===id?'selected':'')+'>'+E(label(id))+'</option>').join('')+'</select></label>';
+ $('#notice').className='notice';$('#notice').innerHTML=E(feedback)+(undo?button('撤销','undo','','link'):'');
+ $('#page').innerHTML=draft?editor():detail?recordView():lib==='items'?inventory():library();
+}
+const grid=(headers,rows)=>'<div class="tablewrap"><table><thead><tr>'+headers.map(h=>'<th>'+E(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+function inventory(){
+ const rows=items.filter(i=>matches(i,scope)&&i.name.toLowerCase().includes(query.toLowerCase()));
+ const fids=kind(scope)?bindings([scope]):[];
+ const visible=rows.slice(pageNo*6,pageNo*6+6);
+ return head(label(scope),button('＋ 新建物料','new','','primary'))+
+ '<div class="tools"><label class="search"><input id="find" type="search" aria-label="搜索物料" placeholder="搜索物料名称" value="'+E(query)+'" style="width:100%"></label><small>'+rows.length+' 条物料</small></div><div class="panel">'+grid(['物料名称',...(fids.length?fids.map(f=>fieldInfo(f).name):['分类']),'资料引用','数量','存放位置'],visible.map(i=>[button(i.name,'record',i.id,'link'),...(fids.length?fids.map(f=>i.values[f]!==undefined?E(shown(fieldInfo(f),i.values[f])):'—'):[tags(i.cs)]),i.refs.length?E(i.refs.length+' 项'):'—','<span class="num">'+total(i)+'</span>',E(i.stock[0]?.[0]||'未登记')+(i.stock.length>1?'<small> 等 '+i.stock.length+' 处</small>':'')]))+(rows.length?'':'<p class="empty">没有匹配的物料</p>')+'<div class="foot"><span>共 '+rows.length+' 条</span>'+pager(pageNo,rows.length,6,'list')+'</div></div>';
+}
+let expandedAttr='',blockedAttr='',usagePage=0;
+function attributeUses(id){
+ const owners=kinds.flatMap(k=>{
+  const roles=k.fields.filter(fid=>fields[fid][1]===id).map(fid=>fields[fid][0]);
+  return roles.length?[{id:k.id,name:k.name,roles,action:'kind-fields'}]:[];
+ });
+ const records=items.flatMap(i=>{
+  const roles=bindings(i.cs).filter(fid=>fields[fid][1]===id && i.values[fid]!=null && i.values[fid]!=='').map(fid=>fields[fid][0]);
+  roles.push(...i.extras.filter(x=>x.aid===id).map(x=>x.name));
+  return roles.length?[{id:i.id,name:i.name,roles,action:'edit-usage-record'}]:[];
+ });
+ return {owners,records};
+}
+function attributeRow(a){
+ const {owners,records}=attributeUses(a.id),all=owners.concat(records),open=expandedAttr===a.id;
+ const caption=[owners.length&&owners.length+' 个种类',records.length&&records.length+' 条物料'].filter(Boolean).join(' · ');
+ const use=all.length?'<button class="link" aria-expanded="'+open+'" aria-label="'+E(a.name+'的引用：'+caption)+'" data-action="attr-use" data-id="'+E(a.id)+'">'+caption+(open?' ▴':' ▾')+'</button>':'<small>未使用</small>';
+ const row='<tr><td>'+E(a.name)+'</td><td>'+E(a.type)+'</td><td>'+E(a.unit||'—')+'</td><td>'+use+'</td><td>'+button('删除','del-attr',a.id,'link danger')+'</td></tr>';
+ if(!open || !all.length)return row;
+ usagePage=Math.min(usagePage,Math.ceil(all.length/3)-1);
+ const lines=all.slice(usagePage*3,usagePage*3+3).map(r=>'<div class="row"><span>'+E(r.name)+'<small> · '+E(r.roles.join('、'))+'</small></span>'+button(r.action==='kind-fields'?'编辑种类字段':'编辑物料',r.action,r.id,'link')+'</div>').join('');
+ return row+'<tr><td colspan="5" style="background:#f6f8fa">'+(blockedAttr===a.id?'<p role="status">要删除这个属性，请先处理下列引用。</p>':'')+lines+(all.length>3?pager(usagePage,all.length,3,'uses'):'')+'</td></tr>';
+}
+function library(){
+ if(lib==='attrs')return head('属性库',button('＋ 新建属性','new-attr','','primary'),'库存工作区')+'<div class="panel tablewrap"><table><thead><tr><th>属性</th><th>类型</th><th>单位</th><th>用在哪里</th><th>操作</th></tr></thead><tbody>'+attrs.map(attributeRow).join('')+'</tbody></table></div>';
+ return head('种类库',button('＋ 新建种类','new-kind','','primary'),'库存工作区')+'<div class="panel">'+grid(['种类','上级关系','直接归属','操作'],kinds.map(x=>[E(x.name),x.parents.map(([p,h])=>E(kind(p).name)+'<small> · '+(h?'继承字段':'仅归类')+'</small>').join('<br>')||'根层',String(items.filter(i=>i.cs.includes(x.id)).length)+' 条',button('上级','parents',x.id,'link')+'　'+button('字段','kind-fields',x.id,'link')+'　'+button('删除','del-kind',x.id,'link danger')]))+'</div>';
+}
+function recordView(){
+ const i=item(detail),used=bindings(i.cs);
+ const params=[['资料引用',E(i.refs.map(refName).join('、')||'—'),'通用属性'],...used.map(fid=>[E(fieldInfo(fid).name),E(shown(fieldInfo(fid),i.values[fid])),E(kinds.find(k=>k.fields.includes(fid))?.name||'')]).concat(i.extras.map(x=>[E(x.name),E(shown(x,x.value)),'本条物料']))];
+ return head(i.name,button('返回列表','back')+button('编辑物料','edit',i.id,'primary'))+'<div class="panel"><div class="section"><div class="sectionhead"><h2>所属分类</h2>'+tags(i.cs)+'</div></div><div class="section"><h2>物料参数</h2>'+grid(['字段','当前值','来源'],params)+(params.length?'':'<p class="empty">尚无参数</p>')+'</div><div class="section"><div class="sectionhead"><h2>存放位置</h2><b>共 '+total(i)+' 个</b></div>'+i.stock.map(([p,n])=>'<div class="row"><span>'+E(p)+'</span><span class="num">'+n+'</span></div>').join('')+'</div></div>';
+}
+function editor(){
+ const i=draft;
+ const steps=['名称与分类','属性值','位置与数量'];
+ const common=head(i.id?'编辑物料':'新建物料',button('取消','cancel-edit'),'物料库 / '+(i.name||'新物料'));
+ let body='';
+ if(step===0){
+  body='<label class="field">物料名称<input id="iname" maxlength="120" value="'+E(i.name)+'" placeholder="输入名称"></label><div class="sectionhead"><h2>所属分类</h2>'+button('选择分类','choose-kinds')+'</div><div>'+tags(i.cs)+'</div><div class="row"><span>资料引用<small class="sub">'+E(i.refs.map(refName).join('、')||'尚未关联')+'</small></span>'+button('选择资料','common-refs')+'</div>';
+ }else if(step===1){
+  const rows=bindings(i.cs).map(fid=>({...fieldInfo(fid),fid,source:kinds.find(k=>k.fields.includes(fid)).name})).concat(i.extras.map((x,index)=>({...x,index,source:'本条物料'})));
+  part=Math.min(part,Math.max(0,Math.ceil(rows.length/3)-1));
+  body='<div class="sectionhead"><h2>物料参数</h2>'+'<div class="actions">'+(i.cs.length?button('给种类加字段','edit-draft-kind'):'')+button('＋ 自由属性','add-extra')+'</div></div>'+rows.slice(part*3,part*3+3).map(x=>{
+   const value=x.fid?(i.values[x.fid]??''):x.value;
+   const dataKey=x.fid?'data-field="'+x.fid+'"':'data-extra="'+x.index+'"';
+   const control=x.type==='资料引用'?'<select '+dataKey+'><option value="">选择资料</option>'+referenceRecords.filter(r=>!attr(x.aid)?.target||attr(x.aid).target===r.kind).map(r=>'<option value="'+r.id+'" '+(value===r.id?'selected':'')+'>'+E(r.name+' · '+r.kind)+'</option>').join('')+'</select>':'<input '+(x.type==='数值'?'type="number" step="any"':'type="text"')+' '+dataKey+' value="'+E(value)+'">';
+   return '<div class="row"><label for="param-'+(x.fid||'extra-'+x.index)+'">'+E(x.name)+(x.unit?'（'+E(x.unit)+'）':'')+'<small class="sub">'+E(x.source)+' · '+E(x.type)+'</small></label>'+control.replace(dataKey,dataKey+' id="param-'+(x.fid||'extra-'+x.index)+'"')+(x.fid?'':button('移除','remove-extra',String(x.index)))+'</div>';
+  }).join('')+(rows.length?'':'<p class="empty">可以直接添加这条物料自己的属性。</p>')+pager(part,rows.length,3,'part');
+ }else{
+  const rows=i.stock;part=Math.min(part,Math.max(0,Math.ceil(rows.length/3)-1));
+  body='<div class="sectionhead"><h2>分位置数量</h2>'+button('＋ 登记位置','add-place')+'</div>'+rows.slice(part*3,part*3+3).map(([p,n],j)=>'<label class="row"><span>'+E(p)+'</span><input type="number" min="0" step="1" data-qty="'+(part*3+j)+'" value="'+E(n)+'"></label>').join('')+(rows.length?'':'<p class="empty">尚未登记位置，可直接保存。</p>')+pager(part,rows.length,3,'part');
+ }
+ return common+'<div class="editor"><div class="steps">'+steps.map((s,n)=>'<span class="'+(n===step?'on':'')+'">'+(n+1)+'　'+s+'</span>').join('')+'</div><div class="panel"><div class="section form">'+body+'</div><div class="foot"><span>'+E(i.name||'未命名物料')+'</span><div class="actions">'+(step?button('上一步','prev-step'):'')+(step<2?button('直接保存','save')+button('下一步','next-step','','primary'):button('保存物料','save','','primary'))+'</div></div></div></div>';
+}
+function chooseCommonReferences(){
+ const picked=new Set(draft.refs);
+ popup('选择引用资料',referenceRecords.map(r=>'<label class="row"><span>'+E(r.name)+'<small class="sub">'+E(r.kind)+'</small></span><input type="checkbox" data-reference="'+r.id+'" '+(picked.has(r.id)?'checked':'')+'></label>').join(''),
+  button('取消','close')+'<button id="apply-refs" class="primary">应用</button>',()=>{
+   document.querySelectorAll('[data-reference]').forEach(b=>b.onchange=()=>b.checked?picked.add(b.dataset.reference):picked.delete(b.dataset.reference));
+   $('#apply-refs').onclick=()=>{draft.refs=[...picked];close();render();};
+  });
+}
+function chooseKinds(){
+ let picked=new Set(draft.cs),p=0,term='';
+ function draw(){
+  const rows=kinds.filter(k=>k.name.includes(term));p=Math.min(p,Math.max(0,Math.ceil(rows.length/4)-1));
+  popup('选择分类','<div class="sectionhead"><input id="kquery" type="search" aria-label="搜索分类" placeholder="搜索分类" value="'+E(term)+'"><button id="quick">新建种类</button></div>'+
+   rows.slice(p*4,p*4+4).map(k=>'<label class="row"><span>'+E(k.name)+'</span><input type="checkbox" data-pick="'+k.id+'" '+(picked.has(k.id)?'checked':'')+'></label>').join('')+
+   '<div class="pages"><button id="kp" '+(p?'':'disabled')+'>上一页</button><small>'+(p+1)+' / '+Math.max(1,Math.ceil(rows.length/4))+'</small><button id="kn" '+((p+1)*4>=rows.length?'disabled':'')+'>下一页</button></div>',
+   button('取消','close')+'<button class="primary" id="apply-pick">选用分类</button>',()=>{
+    $('#kp').onclick=()=>{p--;draw();};$('#kn').onclick=()=>{p++;draw();};
+    $('#kquery').oninput=e=>{term=e.target.value;p=0;draw();$('#kquery').focus();};
+    document.querySelectorAll('[data-pick]').forEach(b=>b.onchange=()=>b.checked?picked.add(b.dataset.pick):picked.delete(b.dataset.pick));
+    $('#apply-pick').onclick=()=>{draft.cs=[...picked];reconcile(draft);close();render();};
+    $('#quick').onclick=()=>newKind(k=>{picked.add(k.id);term='';draw();},draw,term);
+  });
+ }draw();
+}
+let serial=0;
+function newKind(done,back=close,initial=''){
+ popup('新建种类','<label class="field">名称<input id="kname" value="'+E(initial)+'"></label><p class="sub">保存到种类库后，可在「设置上级」调整路径与继承。</p>',
+ '<button id="kb">返回</button><button id="ks" class="primary">保存种类'+(draft?'并选用':'')+'</button>',()=>{
+  $('#kb').onclick=back;
+  $('#ks').onclick=()=>{const input=$('#kname'),n=input.value.trim();if(!n){input.required=true;input.reportValidity();return;}
+   const k={id:'k'+(++serial),name:n,parents:[],fields:[]};kinds.push(k);undo=null;done(k);};
+ });
+}
+function fieldSettings(id){
+ const k=kind(id);
+ const local=k.fields.map(fid=>({fid,name:fields[fid][0],aid:fields[fid][1]}));
+ const inherited=bindings(k.parents.filter(([,h])=>h).map(([p])=>p)).map(fid=>({fid,name:fields[fid][0],aid:fields[fid][1],inherited:true}));
+ let page=0;
+ function draw(){
+  const rows=local.concat(inherited);page=Math.min(page,Math.max(0,Math.ceil(rows.length/3)-1));
+  popup(k.name+' · 字段','<div class="sectionhead"><small>已选 '+local.length+' 项 · 继承 '+inherited.length+' 项</small><button id="fadd">选用属性</button></div>'+
+   rows.slice(page*3,page*3+3).map(x=>'<div class="row"><span>'+E(x.name)+'<small class="sub">'+E(attr(x.aid).name)+' · '+(x.inherited?'继承自 '+E(kinds.find(c=>c.fields.includes(x.fid)).name):'本种类')+'</small></span>'+
+    (x.inherited?'':'<button data-remove="'+x.fid+'">移除</button>')+'</div>').join('')+
+   '<div class="pages"><button id="fp" '+(!page?'disabled':'')+'>上一页</button><small>'+(page+1)+' / '+Math.max(1,Math.ceil(rows.length/3))+'</small><button id="fn" '+((page+1)*3>=rows.length?'disabled':'')+'>下一页</button></div>',
+   button('取消','close')+'<button id="fs" class="primary">保存字段</button>',()=>{
+    $('#fadd').onclick=()=>pick('');$('#fp').onclick=()=>{page--;draw();};$('#fn').onclick=()=>{page++;draw();};
+    document.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{local.splice(local.findIndex(x=>x.fid===b.dataset.remove),1);draw();});
+    $('#fs').onclick=()=>{local.forEach(x=>fields[x.fid]=[x.name,x.aid]);k.fields=local.map(x=>x.fid);items.forEach(reconcile);if(draft)reconcile(draft);close();message('种类字段已保存');render();};
+   });
+ }
+ function pick(selected){
+  popup(k.name+' · 选用属性','<div class="form"><label class="field">来源属性<select id="fa"><option value="">请选择</option>'+attrs.map(a=>'<option value="'+a.id+'" '+(selected===a.id?'selected':'')+'>'+E(a.name)+'</option>').join('')+'</select></label>'+
+   '<label class="field">在本种类中的字段名<input id="fl" value="'+E(attr(selected)?.name||'')+'" placeholder="例如：芯片厂商或板厂"></label></div>',
+   '<button id="fb">返回</button><button id="fnew">新建属性</button><button id="fuse" class="primary">加入字段</button>',()=>{
+    $('#fb').onclick=draw;$('#fnew').onclick=()=>newAttr(false,a=>pick(a.id),()=>pick($('#fa')?.value||selected));
+    $('#fa').onchange=e=>$('#fl').value=attr(e.target.value)?.name||'';
+    $('#fuse').onclick=()=>{const aid=$('#fa').value,el=$('#fl');if(!aid){$('#fa').required=true;$('#fa').reportValidity();return;}if(!el.value.trim()){el.required=true;el.reportValidity();return;}
+     local.push({fid:'f'+(++serial),name:el.value.trim(),aid});page=Math.floor((local.length-1)/3);draw();};
+   });
+ }draw();
+}
+function parentEditor(id){
+ const k=kind(id),candidates=kinds.filter(c=>!lineage([c.id]).includes(id));let p=0;
+ const selections=new Map(k.parents.map(([pid,h])=>[pid,h?'inherit':'link']));
+ function draw(){
+  popup('设置上级 · '+k.name,'<div>'+candidates.slice(p*4,p*4+4).map(c=>'<label class="row"><span>'+E(c.name)+'</span><select data-parent="'+c.id+'">'+[['','无关系'],['link','仅归类'],['inherit','归类并继承字段']].map(([v,n])=>'<option value="'+v+'" '+((selections.get(c.id)||'')===v?'selected':'')+'>'+n+'</option>').join('')+'</select></label>').join('')+'</div><div class="pages"><button id="pp" '+(!p?'disabled':'')+'>上一页</button><small>'+(p+1)+' / '+Math.max(1,Math.ceil(candidates.length/4))+'</small><button id="pn" '+((p+1)*4>=candidates.length?'disabled':'')+'>下一页</button></div>',
+   button('取消','close')+'<button id="ps" class="primary">保存关系</button>',()=>{
+    document.querySelectorAll('[data-parent]').forEach(n=>n.onchange=()=>selections.set(n.dataset.parent,n.value));
+    $('#pp').onclick=()=>{p--;draw();};$('#pn').onclick=()=>{p++;draw();};
+    $('#ps').onclick=()=>{k.parents=[...selections].filter(([,v])=>v).map(([pid,v])=>[pid,v==='inherit']);items.forEach(reconcile);close();message('上级关系已更新');render();};
+   });
+ }draw();
+}
+function newAttr(extra,afterCreate,back){
+ const types=['文本','数值','资料引用'];
+ popup(extra?'添加自由属性':'新建属性','<div class="form">'+(extra?'<label class="field">属性来源<select id="source"><option value="">直接命名</option>'+attrs.map(a=>'<option value="'+a.id+'">'+E(a.name)+'</option>').join('')+'</select></label>':'')+
+ '<label class="field">字段名称<input id="aname" required></label><div class="pair"><label class="field">类型<select id="atype">'+types.map(t=>'<option>'+t+'</option>').join('')+'</select></label><label class="field">单位<input id="aunit"></label></div></div>',
+ (back?'<button id="aback">返回</button>':button('取消','close'))+'<button id="asave" class="primary">'+(extra?'添加到本条物料':'保存属性')+'</button>',()=>{
+  if(back)$('#aback').onclick=back;
+  if(extra)$('#source').onchange=e=>{const a=attr(e.target.value);$('#aname').value=a?.name||'';$('#atype').value=a?.type||'文本';$('#aunit').value=a?.unit||'';$('#atype').disabled=$('#aunit').disabled=!!a;};
+  $('#asave').onclick=()=>{const n=$('#aname');if(!n.reportValidity()||!n.value.trim())return;
+   const x={name:n.value.trim(),type:$('#atype').value,unit:$('#aunit').value};
+   if(extra){draft.extras.push({...x,aid:$('#source').value,value:''});part=Math.floor((bindings(draft.cs).length+draft.extras.length-1)/3);}
+   else{const a={...x,id:'a'+(++serial)};attrs.push(a);message('属性已保存');if(afterCreate){afterCreate(a);return;}}
+   close();render();
+  };
+ });
+}
+function deleteKind(id){
+ const k=kind(id),direct=items.filter(i=>i.cs.includes(id)),last=direct.filter(i=>i.cs.length===1).length;
+ const children=kinds.filter(c=>c.parents.some(([p])=>p===id));
+ const description='<p>直接归属 '+direct.length+' 条，其中 '+last+' 条移到未分类，'+(direct.length-last)+' 条保留其他分类。</p>'+
+ (children.length?'<p>'+children.length+' 个下级解除此上级关系；没有其他上级的种类将显示在根层。</p>':'')+
+ '<p>失去来源的已填参数保留为本条物料的自由属性。</p>';
+ const apply=()=>{
+  const saved=clone({items,kinds});kinds.splice(kinds.indexOf(k),1);
+  kinds.forEach(c=>c.parents=c.parents.filter(([p])=>p!==id));
+  items.forEach(i=>{i.cs=i.cs.filter(c=>c!==id);reconcile(i);});
+  close();message('已删除「'+k.name+'」',()=>{items.splice(0,items.length,...saved.items);kinds.splice(0,kinds.length,...saved.kinds);});render();
+ };
+ if(!direct.length&&!children.length){apply();return;}
+ popup('删除种类 · '+k.name,description,button('取消','close')+'<button id="confirm-delete" class="danger primary">'+(last?'迁至未分类并删除':'解除归属并删除')+'</button>',()=>$('#confirm-delete').onclick=apply);
+}
+function deleteAttr(id){
+ const a=attr(id),{owners,records}=attributeUses(id);
+ if(owners.length||records.length){
+  expandedAttr=blockedAttr=id;usagePage=0;render();return;
+ }
+ expandedAttr=blockedAttr='';
+ const pos=attrs.indexOf(a);attrs.splice(pos,1);message('已删除「'+a.name+'」',()=>attrs.splice(pos,0,a));render();
+}
+function run(action,id){
+ switch(action){
+  case 'nav':case 'scope':{
+   const go=()=>{draft=null;detail='';query='';pageNo=0;lib=action==='scope'?'items':id;scope=action==='scope'?id:'all';message('');close();render();};
+   if(draft)discard(go);else go();break;
+  }
+  case 'undo':if(undo){undo();message('已撤销');render();}break;
+  case 'list-prev':pageNo--;render();break;case 'list-next':pageNo++;render();break;
+  case 'record':detail=id;render();break;case 'back':detail='';render();break;
+  case 'new':case 'edit':
+   draft=action==='edit'?clone(item(id)):{id:'',name:'',cs:kind(scope)?[scope]:[],values:{},stock:[],refs:[],extras:[]};
+   step=0;part=0;message('');render();$('#iname').focus();break;
+  case 'cancel-edit':discard(()=>{draft=null;close();render();});break;
+  case 'prev-step':step--;part=0;render();break;
+  case 'next-step':if(!draft.name.trim())return report('请填写物料名称。','#iname');step++;part=0;render();break;
+  case 'part-prev':part--;render();break;case 'part-next':part++;render();break;
+  case 'choose-kinds':chooseKinds();break;
+  case 'common-refs':chooseCommonReferences();break;
+  case 'save':
+   if(!draft.name.trim()){step=0;render();return report('请填写物料名称。','#iname');}
+   if(draft.stock.some(([,n])=>n===''||!Number.isSafeInteger(Number(n))||Number(n)<0)){step=2;render();return report('数量可为零，请填写非负整数。','[data-qty]');}
+   draft.stock=draft.stock.map(([p,n])=>[p,Number(n)]);
+   if(draft.id)items.splice(items.findIndex(i=>i.id===draft.id),1,draft);else{draft.id='i'+(++serial);items.push(draft);}
+   detail=draft.id;draft=null;message('物料已保存');render();break;
+  case 'edit-draft-kind':
+   if(draft.cs.length===1){fieldSettings(draft.cs[0]);break;}
+   popup('选择要修改的种类','<label class="field">应用到该种类的全部物料<select id="which-kind">'+draft.cs.map(id=>'<option value="'+id+'">'+E(kind(id).name)+'</option>').join('')+'</select></label>',button('取消','close')+'<button id="proceed">编辑字段</button>',()=>$('#proceed').onclick=()=>fieldSettings($('#which-kind').value));break;
+  case 'add-extra':newAttr(true);break;
+  case 'add-place':
+   popup('登记位置','<label class="field">位置路径<input id="pname" placeholder="柜 / 盒 / 格" required></label>',button('取消','close')+'<button class="primary" id="padd">添加位置</button>',()=>{
+    $('#padd').onclick=()=>{const el=$('#pname'),p=el.value.trim();if(!el.reportValidity()||!p)return;
+     let n=draft.stock.findIndex(([v])=>v===p);if(n<0){n=draft.stock.length;draft.stock.push([p,0]);}part=Math.floor(n/3);close();render();$('[data-qty="'+n+'"]').focus();};
+   });break;
+  case 'new-kind':newKind(()=>{close();message('种类已保存');render();});break;
+  case 'new-attr':newAttr(false);break;case 'parents':parentEditor(id);break;case 'kind-fields':fieldSettings(id);break;
+  case 'edit-usage-record':{
+   draft=clone(item(id));step=1;message('');
+   const fs=bindings(draft.cs);
+   let n=fs.findIndex(fid=>fields[fid][1]===expandedAttr && draft.values[fid]!=null && draft.values[fid]!=='');
+   if(n<0)n=fs.length+draft.extras.findIndex(x=>x.aid===expandedAttr);
+   part=Math.max(0,Math.floor(n/3));render();break;
+  }
+  case 'attr-use':expandedAttr=expandedAttr===id?'':id;blockedAttr='';usagePage=0;render();document.querySelector('[data-action="attr-use"][data-id="'+id+'"]')?.focus();break;
+  case 'uses-prev':usagePage--;render();break;
+  case 'uses-next':usagePage++;render();break;
+  case 'remove-extra':draft.extras.splice(Number(id),1);render();break;
+  case 'del-kind':deleteKind(id);break;case 'del-attr':deleteAttr(id);break;case 'close':close();break;
+ }
+}
+function discard(done){popup('离开物料编辑？','<p>本次编辑的物料草稿尚未保存。</p>',button('继续编辑','close')+'<button id="leave">放弃本次编辑</button>',()=>$('#leave').onclick=done);}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(b)run(b.dataset.action,b.dataset.id);});
+document.addEventListener('input',e=>{const n=e.target;
+ if(n.id==='find'){query=n.value;pageNo=0;$('#page').innerHTML=inventory();$('#find').focus();return;}
+ if(!draft)return;if(n.id==='iname')draft.name=n.value;
+ if(n.dataset.field!==undefined)draft.values[n.dataset.field]=n.value;
+ if(n.dataset.extra!==undefined)draft.extras[Number(n.dataset.extra)].value=n.value;
+ if(n.dataset.qty!==undefined)draft.stock[Number(n.dataset.qty)][1]=n.value;
+});
+document.addEventListener('change',e=>{if(e.target.id==='scope-select')run('scope',e.target.value);});
+render();
+</script></body></html>

@@ -1,0 +1,21 @@
+#editor .item-workflow { gap: 10px }
+.item-basics { gap: 10px 16px }
+.item-basics .inline select { width: 0 }
+.item-fields { display: grid; gap: 6px }
+.item-field, .item-review-row { min-width: 0; display: grid; align-items: center; grid-template-columns: minmax(6em, 32%) minmax(0, 1fr); gap: 10px; min-height: 42px }
+.item-field:has([data-remove-cell]) { grid-template-columns: minmax(0, 1fr) auto }
+.item-field .cell-number { min-width: 0 }
+.item-field .cell-number input { width: 0; min-width: 0 }
+.item-field input, .item-field select { max-width: 100% }
+.item-field input[data-cell] { width: 100% }
+.item-select { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; color: var(--blue) }
+.item-field-caption small { display:block; color:var(--muted); line-height:1.15; font-weight:normal }
+.item-own-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; align-items:center }
+.item-secondary-actions { justify-content:flex-start }
+.item-review-row { grid-template-columns: minmax(5em, 26%) minmax(0, 1fr) auto; border-bottom: 1px solid var(--line); min-height: 38px }
+.item-excluded { margin: 0; color: #844406 }
+#i-error { color: #9b2323; overflow-wrap: anywhere }
+#i-error:empty { display: none }
+.item-place-select .choice-search { width: 25%; flex: 0 1 25%; margin: 0 }
+.item-place-select select { width: 0 }
+#editor .item-stock td { height: 46px }

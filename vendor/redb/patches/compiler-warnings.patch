@@ -1,0 +1,378 @@
+--- a/src/db.rs
++++ b/src/db.rs
+@@ -1,8 +1,12 @@
+-use crate::transaction_tracker::{SavepointId, TransactionId, TransactionTracker};
++#[cfg(debug_assertions)]
++use crate::transaction_tracker::SavepointId;
++use crate::transaction_tracker::{TransactionId, TransactionTracker};
++#[cfg(debug_assertions)]
++use crate::tree_store::SerializedSavepoint;
+ use crate::tree_store::{
+     AllPageNumbersBtreeIter, BtreeHeader, BtreeRangeIter, FreedPageList, FreedTableKey,
+     InternalTableDefinition, PAGE_SIZE, PageHint, PageNumber, PageTrackerPolicy, RawBtree,
+-    SerializedSavepoint, TableTree, TableTreeMut, TableType, TransactionalMemory,
++    TableTree, TableTreeMut, TableType, TransactionalMemory,
+ };
+ use crate::types::{Key, Value};
+ use crate::{
+@@ -20,9 +24,11 @@
+ 
+ use crate::error::{TransactionError, UpgradeError};
+ use crate::sealed::Sealed;
++#[cfg(debug_assertions)]
++use crate::transactions::{DATA_ALLOCATED_TABLE, SAVEPOINT_TABLE};
+ use crate::transactions::{
+-    ALLOCATOR_STATE_TABLE_NAME, AllocatorStateKey, AllocatorStateTree, DATA_ALLOCATED_TABLE,
+-    DATA_FREED_TABLE, PageList, SAVEPOINT_TABLE, SYSTEM_FREED_TABLE, SystemTableDefinition,
++    ALLOCATOR_STATE_TABLE_NAME, AllocatorStateKey, AllocatorStateTree,
++    DATA_FREED_TABLE, PageList, SYSTEM_FREED_TABLE, SystemTableDefinition,
+     TransactionIdWithPagination,
+ };
+ use crate::tree_store::file_backend::FileBackend;
+@@ -566,6 +572,7 @@
+         Ok(compacted)
+     }
+ 
++    #[cfg(debug_assertions)]
+     fn check_repaired_allocated_pages_table(
+         system_root: Option<BtreeHeader>,
+         mem: Arc<TransactionalMemory>,
+@@ -606,6 +613,7 @@
+         Ok(())
+     }
+ 
++    #[cfg(debug_assertions)]
+     fn check_repaired_persistent_savepoints(
+         system_root: Option<BtreeHeader>,
+         mem: Arc<TransactionalMemory>,
+@@ -731,6 +739,7 @@
+         Ok(())
+     }
+ 
++    #[cfg(debug_assertions)]
+     fn check_pages_allocated_recursive(root: PageNumber, mem: Arc<TransactionalMemory>) -> Result {
+         // Repair the allocator state
+         // All pages in the master table
+@@ -958,7 +967,7 @@
+ 
+     fn get_allocator_state_table(
+         mem: &Arc<TransactionalMemory>,
+-    ) -> Result<Option<AllocatorStateTree>> {
++    ) -> Result<Option<AllocatorStateTree<'_>>> {
+         // The allocator state table is only valid if the primary was written using 2-phase commit
+         if !mem.used_two_phase_commit() {
+             return Ok(None);
+--- a/src/multimap_table.rs
++++ b/src/multimap_table.rs
+@@ -1307,7 +1307,7 @@
+     pub fn remove_all<'a>(
+         &mut self,
+         key: impl Borrow<K::SelfType<'a>>,
+-    ) -> Result<MultimapValue<V>> {
++    ) -> Result<MultimapValue<'_, V>> {
+         let iter = if let Some(collection) = self.tree.remove(key.borrow())? {
+             let mut pages = vec![];
+             if matches!(
+@@ -1375,7 +1375,7 @@
+ 
+ impl<K: Key + 'static, V: Key + 'static> ReadableMultimapTable<K, V> for MultimapTable<'_, K, V> {
+     /// Returns an iterator over all values for the given key. Values are in ascending order.
+-    fn get<'a>(&self, key: impl Borrow<K::SelfType<'a>>) -> Result<MultimapValue<V>> {
++    fn get<'a>(&self, key: impl Borrow<K::SelfType<'a>>) -> Result<MultimapValue<'_, V>> {
+         let guard = self.transaction.transaction_guard();
+         let iter = if let Some(collection) = self.tree.get(key.borrow())? {
+             DynamicCollection::iter(collection, guard, self.mem.clone())?
+@@ -1391,7 +1391,7 @@
+     }
+ 
+     /// Returns a double-ended iterator over a range of elements in the table
+-    fn range<'a, KR>(&self, range: impl RangeBounds<KR> + 'a) -> Result<MultimapRange<K, V>>
++    fn range<'a, KR>(&self, range: impl RangeBounds<KR> + 'a) -> Result<MultimapRange<'_, K, V>>
+     where
+         KR: Borrow<K::SelfType<'a>> + 'a,
+     {
+@@ -1415,15 +1415,15 @@
+ 
+ pub trait ReadableMultimapTable<K: Key + 'static, V: Key + 'static>: ReadableTableMetadata {
+     /// Returns an iterator over all values for the given key. Values are in ascending order.
+-    fn get<'a>(&self, key: impl Borrow<K::SelfType<'a>>) -> Result<MultimapValue<V>>;
++    fn get<'a>(&self, key: impl Borrow<K::SelfType<'a>>) -> Result<MultimapValue<'_, V>>;
+ 
+-    fn range<'a, KR>(&self, range: impl RangeBounds<KR> + 'a) -> Result<MultimapRange<K, V>>
++    fn range<'a, KR>(&self, range: impl RangeBounds<KR> + 'a) -> Result<MultimapRange<'_, K, V>>
+     where
+         KR: Borrow<K::SelfType<'a>> + 'a;
+ 
+     /// Returns an double-ended iterator over all elements in the table. Values are in ascending
+     /// order.
+-    fn iter(&self) -> Result<MultimapRange<K, V>> {
++    fn iter(&self) -> Result<MultimapRange<'_, K, V>> {
+         self.range::<K::SelfType<'_>>(..)
+     }
+ }
+@@ -1572,7 +1572,7 @@
+     for ReadOnlyMultimapTable<K, V>
+ {
+     /// Returns an iterator over all values for the given key. Values are in ascending order.
+-    fn get<'a>(&self, key: impl Borrow<K::SelfType<'a>>) -> Result<MultimapValue<V>> {
++    fn get<'a>(&self, key: impl Borrow<K::SelfType<'a>>) -> Result<MultimapValue<'_, V>> {
+         let iter = if let Some(collection) = self.tree.get(key.borrow())? {
+             DynamicCollection::iter(collection, self.transaction_guard.clone(), self.mem.clone())?
+         } else {
+@@ -1586,7 +1586,7 @@
+         Ok(iter)
+     }
+ 
+-    fn range<'a, KR>(&self, range: impl RangeBounds<KR> + 'a) -> Result<MultimapRange<K, V>>
++    fn range<'a, KR>(&self, range: impl RangeBounds<KR> + 'a) -> Result<MultimapRange<'_, K, V>>
+     where
+         KR: Borrow<K::SelfType<'a>> + 'a,
+     {
+--- a/src/table.rs
++++ b/src/table.rs
+@@ -98,7 +98,7 @@
+     }
+ 
+     /// Removes and returns the first key-value pair in the table
+-    pub fn pop_first(&mut self) -> Result<Option<(AccessGuard<K>, AccessGuard<V>)>> {
++    pub fn pop_first(&mut self) -> Result<Option<(AccessGuard<'_, K>, AccessGuard<'_, V>)>> {
+         // TODO: optimize this
+         let first = self
+             .iter()?
+@@ -116,7 +116,7 @@
+     }
+ 
+     /// Removes and returns the last key-value pair in the table
+-    pub fn pop_last(&mut self) -> Result<Option<(AccessGuard<K>, AccessGuard<V>)>> {
++    pub fn pop_last(&mut self) -> Result<Option<(AccessGuard<'_, K>, AccessGuard<'_, V>)>> {
+         // TODO: optimize this
+         let last = self
+             .iter()?
+@@ -140,7 +140,7 @@
+     pub fn extract_if<F: for<'f> FnMut(K::SelfType<'f>, V::SelfType<'f>) -> bool>(
+         &mut self,
+         predicate: F,
+-    ) -> Result<ExtractIf<K, V, F>> {
++    ) -> Result<ExtractIf<'_, K, V, F>> {
+         self.extract_from_if::<K::SelfType<'_>, F>(.., predicate)
+     }
+ 
+@@ -152,7 +152,7 @@
+         &mut self,
+         range: impl RangeBounds<KR> + 'a,
+         predicate: F,
+-    ) -> Result<ExtractIf<K, V, F>>
++    ) -> Result<ExtractIf<'_, K, V, F>>
+     where
+         KR: Borrow<K::SelfType<'a>> + 'a,
+     {
+@@ -194,7 +194,7 @@
+         &mut self,
+         key: impl Borrow<K::SelfType<'k>>,
+         value: impl Borrow<V::SelfType<'v>>,
+-    ) -> Result<Option<AccessGuard<V>>> {
++    ) -> Result<Option<AccessGuard<'_, V>>> {
+         let value_len = V::as_bytes(value.borrow()).as_ref().len();
+         if value_len > MAX_VALUE_LENGTH {
+             return Err(StorageError::ValueTooLarge(value_len));
+@@ -215,7 +215,7 @@
+     pub fn remove<'a>(
+         &mut self,
+         key: impl Borrow<K::SelfType<'a>>,
+-    ) -> Result<Option<AccessGuard<V>>> {
++    ) -> Result<Option<AccessGuard<'_, V>>> {
+         self.tree.remove(key.borrow())
+     }
+ }
+@@ -230,7 +230,7 @@
+         &mut self,
+         key: impl Borrow<K::SelfType<'a>>,
+         value_length: u32,
+-    ) -> Result<AccessGuardMut<V>> {
++    ) -> Result<AccessGuardMut<'_, V>> {
+         if value_length as usize > MAX_VALUE_LENGTH {
+             return Err(StorageError::ValueTooLarge(value_length as usize));
+         }
+@@ -265,11 +265,11 @@
+ }
+ 
+ impl<K: Key + 'static, V: Value + 'static> ReadableTable<K, V> for Table<'_, K, V> {
+-    fn get<'a>(&self, key: impl Borrow<K::SelfType<'a>>) -> Result<Option<AccessGuard<V>>> {
++    fn get<'a>(&self, key: impl Borrow<K::SelfType<'a>>) -> Result<Option<AccessGuard<'_, V>>> {
+         self.tree.get(key.borrow())
+     }
+ 
+-    fn range<'a, KR>(&self, range: impl RangeBounds<KR> + 'a) -> Result<Range<K, V>>
++    fn range<'a, KR>(&self, range: impl RangeBounds<KR> + 'a) -> Result<Range<'_, K, V>>
+     where
+         KR: Borrow<K::SelfType<'a>> + 'a,
+     {
+@@ -278,11 +278,11 @@
+             .map(|x| Range::new(x, self.transaction.transaction_guard()))
+     }
+ 
+-    fn first(&self) -> Result<Option<(AccessGuard<K>, AccessGuard<V>)>> {
++    fn first(&self) -> Result<Option<(AccessGuard<'_, K>, AccessGuard<'_, V>)>> {
+         self.tree.first()
+     }
+ 
+-    fn last(&self) -> Result<Option<(AccessGuard<K>, AccessGuard<V>)>> {
++    fn last(&self) -> Result<Option<(AccessGuard<'_, K>, AccessGuard<'_, V>)>> {
+         self.tree.last()
+     }
+ }
+@@ -363,7 +363,7 @@
+ 
+ pub trait ReadableTable<K: Key + 'static, V: Value + 'static>: ReadableTableMetadata {
+     /// Returns the value corresponding to the given key
+-    fn get<'a>(&self, key: impl Borrow<K::SelfType<'a>>) -> Result<Option<AccessGuard<V>>>;
++    fn get<'a>(&self, key: impl Borrow<K::SelfType<'a>>) -> Result<Option<AccessGuard<'_, V>>>;
+ 
+     /// Returns a double-ended iterator over a range of elements in the table
+     ///
+@@ -397,18 +397,18 @@
+     /// # Ok(())
+     /// # }
+     /// ```
+-    fn range<'a, KR>(&self, range: impl RangeBounds<KR> + 'a) -> Result<Range<K, V>>
++    fn range<'a, KR>(&self, range: impl RangeBounds<KR> + 'a) -> Result<Range<'_, K, V>>
+     where
+         KR: Borrow<K::SelfType<'a>> + 'a;
+ 
+     /// Returns the first key-value pair in the table, if it exists
+-    fn first(&self) -> Result<Option<(AccessGuard<K>, AccessGuard<V>)>>;
++    fn first(&self) -> Result<Option<(AccessGuard<'_, K>, AccessGuard<'_, V>)>>;
+ 
+     /// Returns the last key-value pair in the table, if it exists
+-    fn last(&self) -> Result<Option<(AccessGuard<K>, AccessGuard<V>)>>;
++    fn last(&self) -> Result<Option<(AccessGuard<'_, K>, AccessGuard<'_, V>)>>;
+ 
+     /// Returns a double-ended iterator over all elements in the table
+-    fn iter(&self) -> Result<Range<K, V>> {
++    fn iter(&self) -> Result<Range<'_, K, V>> {
+         self.range::<K::SelfType<'_>>(..)
+     }
+ }
+@@ -520,11 +520,11 @@
+ }
+ 
+ impl<K: Key + 'static, V: Value + 'static> ReadableTable<K, V> for ReadOnlyTable<K, V> {
+-    fn get<'a>(&self, key: impl Borrow<K::SelfType<'a>>) -> Result<Option<AccessGuard<V>>> {
++    fn get<'a>(&self, key: impl Borrow<K::SelfType<'a>>) -> Result<Option<AccessGuard<'_, V>>> {
+         self.tree.get(key.borrow())
+     }
+ 
+-    fn range<'a, KR>(&self, range: impl RangeBounds<KR> + 'a) -> Result<Range<K, V>>
++    fn range<'a, KR>(&self, range: impl RangeBounds<KR> + 'a) -> Result<Range<'_, K, V>>
+     where
+         KR: Borrow<K::SelfType<'a>> + 'a,
+     {
+@@ -533,11 +533,11 @@
+             .map(|x| Range::new(x, self.transaction_guard.clone()))
+     }
+ 
+-    fn first(&self) -> Result<Option<(AccessGuard<K>, AccessGuard<V>)>> {
++    fn first(&self) -> Result<Option<(AccessGuard<'_, K>, AccessGuard<'_, V>)>> {
+         self.tree.first()
+     }
+ 
+-    fn last(&self) -> Result<Option<(AccessGuard<K>, AccessGuard<V>)>> {
++    fn last(&self) -> Result<Option<(AccessGuard<'_, K>, AccessGuard<'_, V>)>> {
+         self.tree.last()
+     }
+ }
+--- a/src/transactions.rs
++++ b/src/transactions.rs
+@@ -409,14 +409,14 @@
+         }
+     }
+ 
+-    fn get<'a>(&self, key: impl Borrow<K::SelfType<'a>>) -> Result<Option<AccessGuard<V>>>
++    fn get<'a>(&self, key: impl Borrow<K::SelfType<'a>>) -> Result<Option<AccessGuard<'_, V>>>
+     where
+         K: 'a,
+     {
+         self.tree.get(key.borrow())
+     }
+ 
+-    fn range<'a, KR>(&self, range: impl RangeBounds<KR> + 'a) -> Result<Range<K, V>>
++    fn range<'a, KR>(&self, range: impl RangeBounds<KR> + 'a) -> Result<Range<'_, K, V>>
+     where
+         K: 'a,
+         KR: Borrow<K::SelfType<'a>> + 'a,
+@@ -430,7 +430,7 @@
+         &mut self,
+         range: impl RangeBounds<KR> + 'a,
+         predicate: F,
+-    ) -> Result<ExtractIf<K, V, F>>
++    ) -> Result<ExtractIf<'_, K, V, F>>
+     where
+         KR: Borrow<K::SelfType<'a>> + 'a,
+     {
+@@ -443,7 +443,7 @@
+         &mut self,
+         key: impl Borrow<K::SelfType<'k>>,
+         value: impl Borrow<V::SelfType<'v>>,
+-    ) -> Result<Option<AccessGuard<V>>> {
++    ) -> Result<Option<AccessGuard<'_, V>>> {
+         let value_len = V::as_bytes(value.borrow()).as_ref().len();
+         if value_len > MAX_VALUE_LENGTH {
+             return Err(StorageError::ValueTooLarge(value_len));
+@@ -461,7 +461,7 @@
+     pub fn remove<'a>(
+         &mut self,
+         key: impl Borrow<K::SelfType<'a>>,
+-    ) -> Result<Option<AccessGuard<V>>>
++    ) -> Result<Option<AccessGuard<'_, V>>>
+     where
+         K: 'a,
+     {
+@@ -474,7 +474,7 @@
+         &mut self,
+         key: impl Borrow<K::SelfType<'a>>,
+         value_length: u32,
+-    ) -> Result<AccessGuardMut<V>> {
++    ) -> Result<AccessGuardMut<'_, V>> {
+         if value_length as usize > MAX_VALUE_LENGTH {
+             return Err(StorageError::ValueTooLarge(value_length as usize));
+         }
+--- a/src/tree_store/btree.rs
++++ b/src/tree_store/btree.rs
+@@ -424,7 +424,7 @@
+         &mut self,
+         key: &K::SelfType<'_>,
+         value: &V::SelfType<'_>,
+-    ) -> Result<Option<AccessGuard<V>>> {
++    ) -> Result<Option<AccessGuard<'_, V>>> {
+         #[cfg(feature = "logging")]
+         trace!(
+             "Btree(root={:?}): Inserting {:?} with value of length {}",
+@@ -465,7 +465,7 @@
+         Ok(())
+     }
+ 
+-    pub(crate) fn remove(&mut self, key: &K::SelfType<'_>) -> Result<Option<AccessGuard<V>>> {
++    pub(crate) fn remove(&mut self, key: &K::SelfType<'_>) -> Result<Option<AccessGuard<'_, V>>> {
+         #[cfg(feature = "logging")]
+         trace!("Btree(root={:?}): Deleting {:?}", &self.root, key);
+         let mut freed_pages = self.freed_pages.lock().unwrap();
+@@ -604,7 +604,7 @@
+         &mut self,
+         key: &K::SelfType<'_>,
+         value_length: u32,
+-    ) -> Result<AccessGuardMut<V>> {
++    ) -> Result<AccessGuardMut<'_, V>> {
+         #[cfg(feature = "logging")]
+         trace!(
+             "Btree(root={:?}): Inserting {:?} with {} reserved bytes for the value",
+--- a/src/tree_store/page_store/bitmap.rs
++++ b/src/tree_store/page_store/bitmap.rs
+@@ -346,7 +346,7 @@
+         U64GroupedBitmapDifference::new(&self.data, &exclusion.data)
+     }
+ 
+-    pub fn iter(&self) -> U64GroupedBitmapIter {
++    pub fn iter(&self) -> U64GroupedBitmapIter<'_> {
+         U64GroupedBitmapIter::new(self.len, &self.data)
+     }
+ 
