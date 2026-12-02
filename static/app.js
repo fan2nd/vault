@@ -29,7 +29,37 @@ async function act(fn){try{return await fn()}catch(e){msg(e.status===409?'此记
 let saving=false, editorDirty=false;
 function setSaving(active){saving=active;const controls=$('#editor').querySelectorAll('button,input,select,textarea');controls.forEach(el=>{if(active){el.dataset.wasDisabled=String(el.disabled);el.disabled=true}else if(el.dataset.wasDisabled!==undefined){el.disabled=el.dataset.wasDisabled==='true';delete el.dataset.wasDisabled}})}
 async function writeOperation(write){if(saving)throw Error('正在保存，请稍候。');setSaving(true);try{return await write()}finally{setSaving(false)}}
-async function api(path,method='GET',body){const request=async()=>{let r;try{r=await fetch(path,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined})}catch{throw Error(method==='GET'?'无法连接服务，请检查连接。':'未能确认保存结果。请保留草稿，刷新列表核实是否已保存，再决定是否重试。')}let b;try{b=await r.json()}catch{throw Error('服务响应无法读取，请先核实数据是否已保存。')}if(!r.ok){const error=Error(b.error||'请求未完成');error.status=r.status;throw error}return b};return method==='GET'?request():writeOperation(request)}
+async function requestJson(path, options) {
+  const connectionError = options.method === 'GET' ? '无法连接服务，请检查连接。' : '连接已断开';
+  let response;
+  try {
+    response = await fetch(path, options);
+  } catch {
+    throw Error(connectionError);
+  }
+  let result;
+  try {
+    result = await response.json();
+  } catch (error) {
+    if (error instanceof SyntaxError) throw Error('服务响应无法读取。');
+    throw Error(connectionError);
+  }
+  if (!response.ok) {
+    const error = Error(result?.error || '请求未完成');
+    error.status = response.status;
+    throw error;
+  }
+  return result;
+}
+
+function api(path, method = 'GET', body) {
+  const request = () => requestJson(path, {
+    method,
+    headers: body ? {'Content-Type': 'application/json'} : {},
+    body: body ? JSON.stringify(body) : undefined
+  });
+  return method === 'GET' ? request() : writeOperation(request);
+}
 async function completeSave(after){hide();if(after)after();try{await refresh()}catch(e){msg('数据已保存，请勿重复提交。列表暂未更新，请点击“刷新数据”。\n'+e.message,null,'已保存，列表未更新')}}
 
 function dialog(title,body,actions){if(!$('#editor').open)editorDirty=false;$('#editor').innerHTML=`<h2 id="dialog-title">${esc(title)}</h2>${body}<div class="dialog-actions">${actions}</div>`;enhanceSelectors();if(!$('#editor').open)$('#editor').showModal();$('#editor').querySelector('input,select,button')?.focus()}

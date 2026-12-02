@@ -114,6 +114,55 @@ test('保存成功后刷新失败仅提交一次并关闭编辑器', {}, async h
   assert.equal(h.el('#error-title').textContent, '已保存，列表未更新');
 });
 
+test('保存断线时保留输入，重新联网只在手动提交时写入', {}, async h => {
+  await h.click('[data-nav="attributes"]');
+  await h.click('[data-do="new-attribute"]');
+  h.input('#a-name', '系列');
+  const original = h.window.fetch;
+  let attempts = 0;
+  h.window.fetch = async () => { attempts++; throw TypeError('offline'); };
+  await h.click('#save');
+  assert.equal(h.el('#error-message').textContent, '连接已断开');
+  assert.equal(h.el('#a-name').value, '系列');
+  assert.equal(h.el('#save').disabled, false);
+  h.window.fetch = original;
+  h.window.dispatchEvent(new h.window.Event('online'));
+  await settle();
+  assert.equal(attempts, 1);
+  assert.equal(h.posts.length, 0);
+  await h.click('#error-confirm');
+  await h.click('#save');
+  assert.equal(h.posts.length, 1);
+});
+
+test('上传响应中途断开时保留文件，再次上传显示服务端校验原因', {
+  items: { a: record('a', '') }
+}, async h => {
+  h.run("uploadFile('a')");
+  const file = new h.window.File(['sample'], '规格图.png');
+  const input = h.el('#u-file');
+  Object.defineProperty(input, 'files', { value: [file] });
+  input.dispatchEvent(new h.window.Event('change'));
+  let attempts = 0;
+  h.window.fetch = async (path, options) => {
+    attempts++;
+    assert.equal(options.body, file);
+    if (attempts === 1) return { ok: true, json: async () => { throw TypeError('disconnected'); } };
+    return { ok: false, status: 400, json: async () => ({error: '目录名称无效'}) };
+  };
+  await h.click('#u-save');
+  assert.equal(h.el('#error-message').textContent, '连接已断开');
+  assert.equal(h.el('#u-file').files[0], file);
+  assert.equal(h.el('#u-save').disabled, false);
+  h.window.dispatchEvent(new h.window.Event('online'));
+  await settle();
+  assert.equal(attempts, 1);
+  await h.click('#error-confirm');
+  await h.click('#u-save');
+  assert.equal(h.el('#error-message').textContent, '目录名称无效');
+  assert.equal(attempts, 2);
+});
+
 test('保留版本冲突的状态码并释放提交锁', {}, async h => {
   h.window.fetch = async () => ({ ok: false, status: 409, json: async () => ({ error: 'version conflict' }) });
   await assert.rejects(h.run("api('/api/items','PUT',{})"), e => e.status === 409);
